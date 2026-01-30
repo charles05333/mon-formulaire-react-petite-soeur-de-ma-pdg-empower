@@ -1,46 +1,21 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Swal from 'sweetalert2';
 import 'bootstrap/dist/css/bootstrap.min.css';
 import '../styles/DocumentForm.css';
 
-const DOCUMENT_TYPES = [
-  { id: 'identite', label: 'Carte d\'identité ou passeport', required: true },
-  { id: 'domicile', label: 'Justificatifs de domicile', required: true },
-  { id: 'imposition', label: 'Avis d\'imposition', required: true },
-  { id: 'salaire', label: 'Bulletins de salaire', required: false },
-  { id: 'notarie', label: 'Acte notarié', required: false },
-  { id: 'amortissement', label: 'Tableau d\'amortissement', required: false },
-  { id: 'autres', label: 'Autres', required: false }
-];
+// Import des constantes
+import {
+  DOCUMENT_TYPES,
+  FORBIDDEN_EXTENSIONS,
+  MAGIC_NUMBERS,
+  MAX_FILE_SIZE,
+  MAX_TOTAL_SIZE,
+  ALLOWED_FORMATS,
+  ALLOWED_EXTENSIONS
+} from './constants';
 
-// Liste complète des extensions interdites
-const FORBIDDEN_EXTENSIONS = [
-  // Exécutables
-  '.exe', '.bat', '.cmd', '.com', '.msi', '.scr', '.vbs', '.jar',
-  '.app', '.deb', '.rpm', '.dmg', '.pkg', '.run',
-  // Scripts
-  '.sh', '.bash', '.ps1', '.psm1', '.psd1', '.vb', '.js', '.jsx',
-  '.ts', '.tsx', '.py', '.rb', '.pl', '.cgi',
-  // Web dangereux
-  '.php', '.php3', '.php4', '.php5', '.phtml', '.asp', '.aspx',
-  '.jsp', '.jspx', '.cshtml', '.vbhtml',
-  // Base de données
-  '.sql', '.db', '.sqlite', '.mdb', '.accdb',
-  // Archives potentiellement dangereuses
-  '.7z', '.rar', '.tar', '.gz', '.bz2', '.xz', '.iso',
-  // Autres
-  '.dll', '.so', '.dylib', '.sys', '.drv'
-];
-
-// Magic numbers pour vérifier le vrai type de fichier
-const MAGIC_NUMBERS = {
-  'application/pdf': { bytes: [0x25, 0x50, 0x44, 0x46], offset: 0 }, // %PDF
-  'image/jpeg': { bytes: [0xFF, 0xD8, 0xFF], offset: 0 }, // JPEG
-  'image/png': { bytes: [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A], offset: 0 } // PNG
-};
-
-const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB
-const MAX_TOTAL_SIZE = 50 * 1024 * 1024; // 50 MB total
+// Configuration de l'API
+const API_BASE_URL = 'http://localhost/document-manager/api'; // À MODIFIER selon votre configuration WAMP
 
 export default function DocumentForm() {
   const [files, setFiles] = useState({
@@ -54,13 +29,51 @@ export default function DocumentForm() {
   });
 
   const [fileHashes, setFileHashes] = useState({});
+  const [uploading, setUploading] = useState(false);
+
+  // Charger les documents existants au montage du composant
+  useEffect(() => {
+    loadExistingDocuments();
+  }, []);
+
+  // Charger les documents déjà uploadés depuis le serveur
+  const loadExistingDocuments = async () => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/documents.php`, {
+        method: 'GET',
+        credentials: 'include' // Important pour envoyer les cookies de session
+      });
+
+      const data = await response.json();
+
+      if (data.success && data.documents.length > 0) {
+        const loadedFiles = {};
+        const loadedHashes = {};
+
+        data.documents.forEach(doc => {
+          loadedFiles[doc.document_type] = {
+            name: doc.name,
+            size: doc.size,
+            type: doc.type,
+            id: doc.id,
+            fromServer: true
+          };
+          loadedHashes[doc.document_type] = doc.hash;
+        });
+
+        setFiles(prev => ({ ...prev, ...loadedFiles }));
+        setFileHashes(prev => ({ ...prev, ...loadedHashes }));
+      }
+    } catch (error) {
+      console.error('Erreur lors du chargement des documents:', error);
+    }
+  };
 
   // Sanitiser le nom de fichier
   const sanitizeFilename = (filename) => {
-    // Remplacer les caractères dangereux
     return filename
       .replace(/[^a-zA-Z0-9._\-àâäéèêëïîôùûüÿçÀÂÄÉÈÊËÏÎÔÙÛÜŸÇ]/g, '_')
-      .substring(0, 255); // Limiter la longueur
+      .substring(0, 255);
   };
 
   // Vérifier si l'extension est interdite
@@ -94,7 +107,7 @@ export default function DocumentForm() {
       };
       
       reader.onerror = () => resolve(null);
-      reader.readAsArrayBuffer(file.slice(0, 16)); // Lire les 16 premiers octets
+      reader.readAsArrayBuffer(file.slice(0, 16));
     });
   };
 
@@ -140,11 +153,9 @@ export default function DocumentForm() {
     }
 
     // 2. Vérifier le format (MIME type et extension)
-    const allowedFormats = ['application/pdf', 'image/jpeg', 'image/jpg', 'image/png'];
     const fileExtension = file.name.split('.').pop().toLowerCase();
-    const allowedExtensions = ['pdf', 'jpg', 'jpeg', 'png'];
     
-    if (!allowedFormats.includes(file.type) && !allowedExtensions.includes(fileExtension)) {
+    if (!ALLOWED_FORMATS.includes(file.type) && !ALLOWED_EXTENSIONS.includes(fileExtension)) {
       await Swal.fire({
         icon: 'error',
         title: 'Format non autorisé',
@@ -234,9 +245,8 @@ export default function DocumentForm() {
 
     const hash = await calculateFileHash(file);
     
-    Swal.close();
-
     if (!hash) {
+      Swal.close();
       await Swal.fire({
         icon: 'error',
         title: 'Erreur de vérification',
@@ -250,6 +260,7 @@ export default function DocumentForm() {
     // Vérifier si le fichier n'a pas déjà été uploadé (même hash)
     const existingHash = Object.entries(fileHashes).find(([id, h]) => h === hash && id !== docId);
     if (existingHash) {
+      Swal.close();
       await Swal.fire({
         icon: 'warning',
         title: 'Fichier en double',
@@ -260,84 +271,144 @@ export default function DocumentForm() {
       return;
     }
 
-    // 7. Sanitiser le nom de fichier
-    const sanitizedName = sanitizeFilename(file.name);
-    
-    // Créer un nouveau fichier avec le nom sanitisé
-    const sanitizedFile = new File([file], sanitizedName, { type: file.type });
-    
-    // Tout est OK, on peut ajouter le fichier
-    setFiles(prev => ({
-      ...prev,
-      [docId]: sanitizedFile
-    }));
-
-    setFileHashes(prev => ({
-      ...prev,
-      [docId]: hash
-    }));
-
-    await Swal.fire({
-      icon: 'success',
-      title: 'Fichier vérifié',
-      html: `
-        <p><strong>Nom:</strong> ${sanitizedName}</p>
-        <p><strong>Type:</strong> ${detectedMimeType}</p>
-        <p><strong>Taille:</strong> ${formatFileSize(file.size)}</p>
-        <p><strong>Hash:</strong> ${hash.substring(0, 16)}...</p>
-      `,
-      confirmButtonColor: '#2f4255',
-      timer: 3000
-    });
+    // 7. Upload vers le serveur PHP
+    await uploadToServer(file, docId, hash, detectedMimeType);
+    event.target.value = '';
   };
 
-  const handleSubmit = () => {
+  // Upload du fichier vers le serveur
+  const uploadToServer = async (file, docId, hash, detectedMimeType) => {
+    setUploading(true);
+
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('documentType', docId);
+
+    try {
+      const response = await fetch(`${API_BASE_URL}/upload.php`, {
+        method: 'POST',
+        body: formData,
+        credentials: 'include' // Important pour envoyer les cookies de session
+      });
+
+      const result = await response.json();
+
+      if (result.success) {
+        // Mettre à jour l'état local
+        setFiles(prev => ({
+          ...prev,
+          [docId]: {
+            name: result.filename,
+            size: result.size,
+            type: result.mime_type,
+            id: result.document_id,
+            fromServer: true
+          }
+        }));
+
+        setFileHashes(prev => ({
+          ...prev,
+          [docId]: result.hash
+        }));
+
+        Swal.close();
+        await Swal.fire({
+          icon: 'success',
+          title: 'Fichier uploadé',
+          html: `
+            <p><strong>Nom:</strong> ${result.filename}</p>
+            <p><strong>Type:</strong> ${result.mime_type}</p>
+            <p><strong>Taille:</strong> ${formatFileSize(result.size)}</p>
+            <p><strong>Hash:</strong> ${result.hash.substring(0, 16)}...</p>
+          `,
+          confirmButtonColor: '#2f4255',
+          timer: 3000
+        });
+      } else {
+        Swal.close();
+        await Swal.fire({
+          icon: 'error',
+          title: 'Erreur d\'upload',
+          text: result.message,
+          confirmButtonColor: '#d33'
+        });
+      }
+    } catch (error) {
+      console.error('Erreur upload:', error);
+      Swal.close();
+      await Swal.fire({
+        icon: 'error',
+        title: 'Erreur de connexion',
+        text: 'Impossible de communiquer avec le serveur',
+        confirmButtonColor: '#d33'
+      });
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleSubmit = async () => {
     const requiredDocs = DOCUMENT_TYPES.filter(doc => doc.required);
     const allRequiredUploaded = requiredDocs.every(doc => files[doc.id]);
     
     if (allRequiredUploaded) {
-      // Préparer les données à envoyer avec les hash
-      const submissionData = Object.entries(files).reduce((acc, [key, file]) => {
-        if (file) {
-          acc[key] = {
-            name: file.name,
-            size: file.size,
-            type: file.type,
-            hash: fileHashes[key],
-            lastModified: file.lastModified
-          };
-        }
-        return acc;
-      }, {});
+      setUploading(true);
 
-      Swal.fire({
-        icon: 'success',
-        title: 'Documents soumis !',
-        html: `
-          <p>Vos documents ont été envoyés avec succès</p>
-          <p><strong>Nombre de fichiers:</strong> ${Object.keys(submissionData).length}</p>
-          <p><strong>Taille totale:</strong> ${formatFileSize(getTotalSize(files))}</p>
-        `,
-        confirmButtonColor: '#2f4255',
-        timer: 3000
-      });
-
-      console.log('Documents soumis avec hash:', submissionData);
-      
-      setTimeout(() => {
-        setFiles({
-          identite: null,
-          domicile: null,
-          imposition: null,
-          salaire: null,
-          notarie: null,
-          amortissement: null,
-          autres: null
+      try {
+        const response = await fetch(`${API_BASE_URL}/submit.php`, {
+          method: 'POST',
+          credentials: 'include'
         });
-        setFileHashes({});
-      }, 3000);
+
+        const result = await response.json();
+
+        if (result.success) {
+          await Swal.fire({
+            icon: 'success',
+            title: 'Documents soumis !',
+            html: `
+              <div style="text-align: left; line-height: 1.8;">
+                <p style="margin-bottom: 15px;">Nous vous remercions pour le dépôt de vos documents.</p>
+                <p style="margin-bottom: 15px;">Ils ont bien été réceptionnés et feront l'objet d'une analyse attentive.</p>
+                <p style="margin-bottom: 15px;">Nous revenons vers vous très prochainement.</p>
+              </div>
+            `,
+            confirmButtonColor: '#2f4255',
+            confirmButtonText: 'Fermer'
+          });
+
+          // Réinitialiser le formulaire
+          setFiles({
+            identite: null,
+            domicile: null,
+            imposition: null,
+            salaire: null,
+            notarie: null,
+            amortissement: null,
+            autres: null
+          });
+          setFileHashes({});
+        } else {
+          await Swal.fire({
+            icon: 'error',
+            title: 'Erreur de soumission',
+            text: result.message,
+            confirmButtonColor: '#d33'
+          });
+        }
+      } catch (error) {
+        console.error('Erreur soumission:', error);
+        await Swal.fire({
+          icon: 'error',
+          title: 'Erreur de connexion',
+          text: 'Impossible de communiquer avec le serveur',
+          confirmButtonColor: '#d33'
+        });
+      } finally {
+        setUploading(false);
+      }
     } else {
-      Swal.fire({
+      await Swal.fire({
         icon: 'warning',
         title: 'Documents manquants',
         text: 'Veuillez télécharger tous les documents obligatoires (*)',
@@ -346,8 +417,24 @@ export default function DocumentForm() {
     }
   };
 
-  const removeFile = (docId) => {
-    Swal.fire({
+  const removeFile = async (docId) => {
+    const file = files[docId];
+    
+    if (!file || !file.fromServer) {
+      // Si le fichier n'est pas encore sur le serveur, juste le retirer localement
+      setFiles(prev => ({
+        ...prev,
+        [docId]: null
+      }));
+      setFileHashes(prev => {
+        const newHashes = { ...prev };
+        delete newHashes[docId];
+        return newHashes;
+      });
+      return;
+    }
+
+    const result = await Swal.fire({
       title: 'Supprimer ce fichier ?',
       text: 'Cette action est irréversible',
       icon: 'question',
@@ -356,27 +443,64 @@ export default function DocumentForm() {
       cancelButtonColor: '#d33',
       confirmButtonText: 'Oui, supprimer',
       cancelButtonText: 'Annuler'
-    }).then((result) => {
-      if (result.isConfirmed) {
-        setFiles(prev => ({
-          ...prev,
-          [docId]: null
-        }));
-        setFileHashes(prev => {
-          const newHashes = { ...prev };
-          delete newHashes[docId];
-          return newHashes;
-        });
-        Swal.fire({
-          icon: 'success',
-          title: 'Supprimé !',
-          text: 'Le fichier a été supprimé',
-          confirmButtonColor: '#2f4255',
-          timer: 2000,
-          showConfirmButton: false
-        });
-      }
     });
+
+    if (result.isConfirmed) {
+      setUploading(true);
+
+      try {
+        const response = await fetch(`${API_BASE_URL}/delete.php`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            documentId: file.id
+          }),
+          credentials: 'include'
+        });
+
+        const deleteResult = await response.json();
+
+        if (deleteResult.success) {
+          setFiles(prev => ({
+            ...prev,
+            [docId]: null
+          }));
+          setFileHashes(prev => {
+            const newHashes = { ...prev };
+            delete newHashes[docId];
+            return newHashes;
+          });
+
+          await Swal.fire({
+            icon: 'success',
+            title: 'Supprimé !',
+            text: 'Le fichier a été supprimé',
+            confirmButtonColor: '#2f4255',
+            timer: 2000,
+            showConfirmButton: false
+          });
+        } else {
+          await Swal.fire({
+            icon: 'error',
+            title: 'Erreur',
+            text: deleteResult.message,
+            confirmButtonColor: '#d33'
+          });
+        }
+      } catch (error) {
+        console.error('Erreur suppression:', error);
+        await Swal.fire({
+          icon: 'error',
+          title: 'Erreur de connexion',
+          text: 'Impossible de communiquer avec le serveur',
+          confirmButtonColor: '#d33'
+        });
+      } finally {
+        setUploading(false);
+      }
+    }
   };
 
   const formatFileSize = (bytes) => {
@@ -385,7 +509,6 @@ export default function DocumentForm() {
     return (bytes / 1024 / 1024).toFixed(2) + ' MB';
   };
 
-  // Calculer l'utilisation du quota
   const currentTotalSize = getTotalSize(files);
   const quotaPercentage = (currentTotalSize / MAX_TOTAL_SIZE) * 100;
 
@@ -408,7 +531,6 @@ export default function DocumentForm() {
                 Veuillez télécharger les documents requis ci-dessous. Les champs marqués d'un astérisque (*) sont obligatoires.
               </p>
 
-              {/* Barre de quota */}
               <div className="mb-4">
                 <div className="d-flex justify-content-between align-items-center mb-2">
                   <small className="text-muted">Utilisation du quota</small>
@@ -446,25 +568,27 @@ export default function DocumentForm() {
                             onChange={(e) => handleFileChange(doc.id, e)}
                             className="file-input"
                             accept=".pdf,.jpg,.jpeg,.png"
+                            disabled={uploading}
                           />
-                          <label htmlFor={doc.id} className="dropzone">
+                          <label htmlFor={doc.id} className={`dropzone ${uploading ? 'disabled' : ''}`}>
                             <svg className="upload-icon" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
                               <path d="M32 8C28.5 8 25.5 9.5 23.5 12C21 11 18 11.5 15.5 13.5C13 15.5 11.5 18.5 12 21.5C8.5 22.5 6 25.5 6 29.5C6 34 9.5 37.5 14 38V38H24V30H20L32 18L44 30H40V38H50C54.5 37.5 58 34 58 29.5C58 25 54.5 21.5 50 21.5C50 16.5 46 12 41 12C38.5 12 36 13 34.5 15C33.5 11 32 8 32 8Z" fill="#4A90E2"/>
                               <path d="M28 34H36V52H28V34Z" fill="#4A90E2"/>
                               <path d="M32 54L24 46H40L32 54Z" fill="#4A90E2"/>
                             </svg>
-                            <span className="upload-text">Cliquez pour télécharger</span>
+                            <span className="upload-text">
+                              {uploading ? 'Upload en cours...' : 'Cliquez pour télécharger'}
+                            </span>
                           </label>
                         </div>
                       ) : (
                         <div className="file-preview">
                           <div className="file-info">
-                            
                             <span className="filename">{files[doc.id].name}</span>
                             <span className="filesize">({formatFileSize(files[doc.id].size)})</span>
                             {fileHashes[doc.id] && (
                               <small className="d-block text-muted" style={{ fontSize: '0.7rem' }}>
-                                 {fileHashes[doc.id].substring(0, 12)}...
+                                ✓ {fileHashes[doc.id].substring(0, 12)}...
                               </small>
                             )}
                           </div>
@@ -473,6 +597,7 @@ export default function DocumentForm() {
                             onClick={() => removeFile(doc.id)}
                             className="remove-btn"
                             aria-label="Supprimer le fichier"
+                            disabled={uploading}
                           >
                             <span className="remove-icon">❌</span>
                           </button>
@@ -483,11 +608,13 @@ export default function DocumentForm() {
                 ))}
               </div>
 
-              <button onClick={handleSubmit} className="submit-btn mb-4">
-                Soumettre les Documents
+              <button 
+                onClick={handleSubmit} 
+                className="submit-btn mb-4"
+                disabled={uploading}
+              >
+                {uploading ? 'Traitement en cours...' : 'Soumettre les Documents'}
               </button>
-
-              
             </div>
           </div>
         </div>
