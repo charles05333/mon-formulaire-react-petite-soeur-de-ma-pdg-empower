@@ -1,0 +1,248 @@
+:root {
+  --primary-gray: #2c3e50;
+  --secondary-gray: #34495e;
+  --light-gray: #ecf0f1;
+  --accent-gold: #c9a961;
+  --text-dark: #2c3e50;
+  --text-light: #7f8c8d;
+}
+
+body {
+  background: linear-gradient(135deg, var(--primary-gray) 0%, var(--secondary-gray) 100%);
+  min-height: 100vh;
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+}
+
+#root {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+}
+
+.form-wrapper {
+  background: white;
+  border-radius: 20px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.15);
+  overflow: hidden;
+  width: 100%;
+  max-width: 1000px;
+  margin: 0 auto;
+}
+
+.form-header {
+  background: linear-gradient(135deg, var(--primary-gray) 0%, var(--secondary-gray) 100%);
+  color: white;
+  padding: 2rem;
+  text-align: center;
+}
+
+.form-logo {
+  max-width: 320px;
+  height: auto;
+  margin-bottom: 1rem;
+  display: block;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.form-title {
+  font-size: clamp(1rem, 4vw, 1.5rem);
+  font-weight: 700;
+  margin: 0;
+  text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.2);
+}
+
+.form-description {
+  color: var(--text-light);
+  font-size: clamp(0.9rem, 2vw, 1.1rem);
+  line-height: 1.6;
+}
+
+.field-card {
+  background: var(--light-gray);
+  border: 2px solid #dfe6e9;
+  border-radius: 12px;
+  padding: 1.25rem;
+  transition: all 0.3s ease;
+}
+
+.field-card:hover {
+  border-color: var(--accent-gold);
+  box-shadow: 0 4px 12px rgba(201, 169, 97, 0.2);
+}
+
+.field-label {
+  display: block;
+  margin-bottom: 0.75rem;
+}
+
+.field-title {
+  font-weight: 600;
+  color: var(--text-dark);
+  font-size: clamp(0.9rem, 2vw, 1rem);
+}
+
+.required {
+  color: #e74c3c;
+  font-weight: bold;
+}
+
+.file-input {
+  display: none;
+}
+
+.dropzone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem 1rem;
+  border: 2px dashed var(--text-light);
+  border-radius: 10px;
+  background: white;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.dropzone:hover {
+  border-color: var(--accent-gold);
+  background: #fefefe;
+}
+
+.upload-icon {
+  width: 60px;
+  height: 60px;
+  margin-bottom: 0.5rem;
+  transition: transform 0.3s ease;
+}
+
+.dropzone:hover .upload-icon {
+  transform: translateY(-5px);
+}
+
+.upload-text {
+  color: var(--text-dark);
+  font-size: clamp(0.85rem, 2vw, 1rem);
+  font-weight: 500;
+}
+
+.file-preview {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1rem;
+  background: white;
+  border-radius: 10px;
+  border: 2px solid var(--accent-gold);
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.file-info {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex: 1;
+  min-width: 0;
+}
+
+.check-icon {
+  font-size: 1.25rem;
+  flex-shrink: 0;
+}
+
+.filename {
+  font-weight: 500;
+  color: var(--text-dark);
+  font-size: clamp(0.85rem, 2vw, 0.95rem);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.filesize {
+  color: var(--text-light);
+  font-size: clamp(0.75rem, 1.5vw, 0.85rem);
+  flex-shrink: 0;
+}
+
+.remove-btn {
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  padding: 0.25rem;
+  transition: transform 0.2s ease;
+  flex-shrink: 0;
+}
+
+.remove-btn:hover {
+  transform: scale(1.2);
+}
+
+.remove-icon {
+  font-size: 1.25rem;
+}
+
+.submit-btn {
+  width: 100%;
+  padding: 1rem;
+  font-size: clamp(1rem, 2.5vw, 1.25rem);
+  font-weight: 600;
+  color: white;
+  background: linear-gradient(135deg, var(--primary-gray) 0%, var(--secondary-gray) 100%);
+  border: none;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  box-shadow: 0 4px 15px rgba(44, 62, 80, 0.3);
+}
+
+.submit-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(44, 62, 80, 0.4);
+  background: linear-gradient(135deg, var(--accent-gold) 0%, #b89650 100%);
+}
+
+.submit-btn:active {
+  transform: translateY(0);
+}
+
+.note {
+  background: #fff9e6;
+  
+  padding: 1rem;
+  border-radius: 8px;
+}
+
+.note-text {
+  margin: 0;
+  color: var(--text-dark);
+  font-size: clamp(0.85rem, 2vw, 0.95rem);
+}
+
+/* Media Queries pour mobile */
+@media (max-width: 576px) {
+  .form-header {
+    padding: 1.5rem 1rem;
+  }
+
+  .field-card {
+    padding: 1rem;
+  }
+
+  .dropzone {
+    padding: 1.5rem 0.75rem;
+  }
+
+  .file-info {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
