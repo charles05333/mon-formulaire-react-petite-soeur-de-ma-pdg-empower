@@ -14,8 +14,9 @@ import {
   ALLOWED_EXTENSIONS
 } from './constants';
 
-// Configuration de l'API
-const API_BASE_URL = 'http://localhost/document-manager/api'; // À MODIFIER selon votre configuration WAMP
+// Configuration de l'API - MODIFIÉ POUR LA NOUVELLE ARCHITECTURE
+// APRÈS
+const API_BASE_URL = '/api.php';// Point d'entrée unique
 
 export default function DocumentForm() {
   const [files, setFiles] = useState({
@@ -36,10 +37,10 @@ export default function DocumentForm() {
     loadExistingDocuments();
   }, []);
 
-  // Charger les documents déjà uploadés depuis le serveur
+  // Charger les documents déjà uploadés depuis le serveur - MODIFIÉ
   const loadExistingDocuments = async () => {
     try {
-      const response = await fetch(`${API_BASE_URL}/documents.php`, {
+      const response = await fetch(`${API_BASE_URL}?action=list`, {
         method: 'GET',
         credentials: 'include' // Important pour envoyer les cookies de session
       });
@@ -276,7 +277,7 @@ export default function DocumentForm() {
     event.target.value = '';
   };
 
-  // Upload du fichier vers le serveur
+  // Upload du fichier vers le serveur - MODIFIÉ
   const uploadToServer = async (file, docId, hash, detectedMimeType) => {
     setUploading(true);
 
@@ -285,7 +286,7 @@ export default function DocumentForm() {
     formData.append('documentType', docId);
 
     try {
-      const response = await fetch(`${API_BASE_URL}/upload.php`, {
+      const response = await fetch(`${API_BASE_URL}?action=upload`, {
         method: 'POST',
         body: formData,
         credentials: 'include' // Important pour envoyer les cookies de session
@@ -355,7 +356,7 @@ export default function DocumentForm() {
       setUploading(true);
 
       try {
-        const response = await fetch(`${API_BASE_URL}/submit.php`, {
+        const response = await fetch(`${API_BASE_URL}?action=submit`, {
           method: 'POST',
           credentials: 'include'
         });
@@ -449,14 +450,8 @@ export default function DocumentForm() {
       setUploading(true);
 
       try {
-        const response = await fetch(`${API_BASE_URL}/delete.php`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({
-            documentId: file.id
-          }),
+        const response = await fetch(`${API_BASE_URL}?action=delete&id=${file.id}`, {
+          method: 'DELETE',
           credentials: 'include'
         });
 
